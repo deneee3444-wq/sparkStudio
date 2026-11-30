@@ -21,7 +21,6 @@ import genSparkAI as gs
 WORKSPACE = os.path.realpath(os.getcwd())
 TOKEN = secrets.token_urlsafe(18)
 RATE_PER_MIN = 5          # Genspark ücretsiz hesap sınırı 6/dk -> güvenli pay
-MAX_STEPS = 25            # tek görevde en fazla model turu
 MAX_ACTIONS = 8           # tek yanıttaki en fazla araç çağrısı
 
 HIDDEN_FILES = {"genspark_hesaplar.txt", "captcha_challenge.jpg"}
@@ -566,6 +565,29 @@ LOOP_EMPTY = re.compile(r"(?:\{\}){6,}$")
 LOOP_GEN = re.compile(r"([^\n]{6,60}?)\1{4,}$")
 RATE_RE = re.compile(r"tasks too quickly|tasks per minute", re.I)
 
+# Genspark compressed-history / turn sızıntısı temizleme regexleri
+COMPRESSED_HIST_RE = re.compile(r"<compressed-history>.*?</compressed-history>", re.S | re.I)
+COMPRESSED_HIST_OPEN_RE = re.compile(r"<compressed-history>.*", re.S | re.I)
+TURN_RE = re.compile(r"<turn\s+role=\"[^\"]*\">.*?(?:</turn>|$)", re.S | re.I)
+TURN_TAG_RE = re.compile(r"</?turn[^>]*>", re.I)
+SYS_LEAK_RE = re.compile(
+    r"(?:You are (?:GPT|Claude|Gemini|a large language model)[^\n]{0,200}\n?"
+    r"|Knowledge cutoff:[^\n]*\n?"
+    r"|Current date:[^\n]*\n?"
+    r"|Image input capabilities:[^\n]*\n?"
+    r"|You can access realtime search and other tools[^\n]*\n?)",
+    re.I
+)
+
+# UI oturum iş durumu takibi (Claude Code sessionMemoryCompact benzeri)
+_UI_STATE = {
+    "modified_files": [],
+    "read_files": [],
+    "errors": [],
+    "goal": "",
+    "compact_count": 0,
+}
+
 
 def reset_history():
     S.history = [
@@ -573,34 +595,114 @@ def reset_history():
         {"role": "assistant", "content": "Anlaşıldı. Çalışma klasöründe hazırım."},
     ]
     S.plan = None
+    _UI_STATE["modified_files"].clear()
+    _UI_STATE["read_files"].clear()
+    _UI_STATE["errors"].clear()
+    _UI_STATE["goal"] = ""
+    _UI_STATE["compact_count"] = 0
+
+
+def _track_ui_action(call: dict, out: str):
+    tool = call.get("tool", "")
+    args = call.get("args") or {}
+    path = args.get("path")
+    if tool in ("write_file", "replace_in_file") and path:
+        if path not in _UI_STATE["modified_files"]:
+            _UI_STATE["modified_files"].append(path)
+    elif tool == "read_file" and path:
+        if path not in _UI_STATE["read_files"]:
+            _UI_STATE["read_files"].append(path)
+            if len(_UI_STATE["read_files"]) > 12:
+                _UI_STATE["read_files"] = _UI_STATE["read_files"][-12:]
+    elif tool == "run_command" and ("Hata" in out or "error" in out.lower()):
+        cmd = str(args.get("command", ""))[:60]
+        _UI_STATE["errors"].append(cmd)
+        if len(_UI_STATE["errors"]) > 5:
+            _UI_STATE["errors"] = _UI_STATE["errors"][-5:]
+
+
+def _build_ui_state_text() -> str:
+    parts = []
+    if _UI_STATE["goal"]:
+        parts.append(f"Asıl Hedef: {_UI_STATE['goal']}")
+    if _UI_STATE["modified_files"]:
+        parts.append(f"Değiştirilen Dosyalar: {', '.join(_UI_STATE['modified_files'][-12:])}")
+    if _UI_STATE["read_files"]:
+        parts.append(f"Okunan Dosyalar: {', '.join(_UI_STATE['read_files'][-8:])}")
+    if _UI_STATE["errors"]:
+        parts.append(f"Son Hatalar: {'; '.join(_UI_STATE['errors'][-3:])}")
+    if S.plan and isinstance(S.plan, dict):
+        items = S.plan.get("items") or []
+        plan_lines = [f"  - [{it.get('status', 'pending')}] {it.get('title', '')}" for it in items[:10]]
+        if plan_lines:
+            parts.append("Görev Planı:\n" + "\n".join(plan_lines))
+    return "\n".join(parts)
 
 
 def clean_reply(text: str) -> str:
+    """Model çıktısından sızıntıları (compressed-history, turn etiketleri, vb.) temizler."""
+    text = COMPRESSED_HIST_RE.sub("", text)
+    text = COMPRESSED_HIST_OPEN_RE.sub("", text)
+    text = TURN_RE.sub("", text)
+    text = TURN_TAG_RE.sub("", text)
+    text = SYS_LEAK_RE.sub("", text)
     parts = re.split(r"(\[ACTION\].*?\[/ACTION\])", text, flags=re.S)
     for i in range(0, len(parts), 2):
         parts[i] = EMPTY_RE.sub("", LEAK_RE.sub("", parts[i]))
-    return "".join(parts)
+    text = "".join(parts)
+    text = re.sub(r"\n{4,}", "\n\n", text)
+    return text.strip()
 
 
 def visible_text(reply: str) -> str:
     return clean_reply(reply).split("[ACTION]")[0].strip()
 
 
+def _try_repair_json(raw: str) -> Optional[dict]:
+    """Basit JSON sözdizimi hatalarını (sondaki virgül vb.) onarmayı dener."""
+    # Trailing comma temizle: ,} veya ,]
+    fixed = re.sub(r",\s*([}\]])", r"\1", raw)
+    try:
+        obj = json.loads(fixed, strict=False)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+    # Birden fazla JSON nesnesi veya ekstra metin varsa ilk geçerli nesneyi al
+    try:
+        dec = json.JSONDecoder(strict=False)
+        idx = raw.find("{")
+        if idx != -1:
+            obj, _ = dec.raw_decode(raw, idx)
+            if isinstance(obj, dict):
+                return obj
+    except Exception:
+        pass
+    return None
+
+
 def parse_actions(text: str) -> Tuple[List[dict], List[str]]:
+    cleaned = clean_reply(text)
     actions, errors = [], []
-    for m in ACTION_RE.finditer(text):
+    for m in ACTION_RE.finditer(cleaned):
         raw = m.group(1).strip()
         raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw)
+        raw = re.sub(r"</?(?:compressed-history|turn)[^>]*>", "", raw, flags=re.I)
+        obj = None
+        last_err = None
         try:
             obj = json.loads(raw, strict=False)
         except Exception as e:
-            errors.append(f"Bir [ACTION] bloğundaki JSON geçersiz ({e}). Tek bir geçerli JSON nesnesi yaz.")
+            last_err = e
+            obj = _try_repair_json(raw)
+        if obj is None:
+            errors.append(f"Bir [ACTION] bloğundaki JSON geçersiz ({last_err}). Tek bir geçerli JSON nesnesi yaz.")
             continue
         if isinstance(obj, dict) and obj.get("tool"):
             actions.append(obj)
         else:
             errors.append('Bir [ACTION] bloğunda "tool" alanı yok.')
-    if text.count("[ACTION]") > text.count("[/ACTION]"):
+    if cleaned.count("[ACTION]") > cleaned.count("[/ACTION]"):
         errors.append("Bir [ACTION] bloğu kapanmadan kesildi. İçeriği daha küçük parçalara böl (write_file + replace_in_file).")
     return actions, errors
 
@@ -627,20 +729,128 @@ def shrink_assistant(text: str) -> str:
     return ACTION_RE.sub(rep, text)
 
 
-def compact_history():
+def _ui_fallback_summary(old_msgs: List[Dict]) -> str:
+    """Model özeti başarısız olursa yapısal mekanik özet üretir."""
+    actions_done = []
+    user_reqs = []
+    for msg in old_msgs:
+        role = msg.get("role", "")
+        c = str(msg.get("content", ""))
+        if role == "user" and not c.startswith("[TOOL_RESULT]"):
+            user_reqs.append(c[:200])
+        elif role == "assistant":
+            for m in ACTION_RE.finditer(c):
+                try:
+                    obj = json.loads(m.group(1).strip(), strict=False)
+                    t = obj.get("tool", "?")
+                    a = obj.get("args") or {}
+                    detail = a.get("path") or a.get("query") or str(a.get("command", ""))[:50] or ""
+                    actions_done.append(f"- {t}: {detail}")
+                except Exception:
+                    pass
+    parts = []
+    if user_reqs:
+        parts.append("Kullanıcı İstekleri:\n" + "\n".join(f"• {r}" for r in user_reqs[-4:]))
+    if actions_done:
+        parts.append("Yapılan İşlemler:\n" + "\n".join(actions_done[-12:]))
+    state_txt = _build_ui_state_text()
+    if state_txt:
+        parts.append("Durum:\n" + state_txt)
+    return "\n\n".join(parts) if parts else "Önceki adımlarda proje dosyaları üzerinde çalışıldı."
+
+
+def compact_history(force: bool = False):
+    """
+    Claude Code + Aider tarzı akıllı geçmiş sıkıştırma (UI versiyonu).
+    1. Eski mesajlardaki büyük ACTION args ve tool sonuçlarını kırpar
+    2. Genspark backend'inin <compressed-history> tetiklemesini önlemek için ~28K karakter veya 20 mesajda özetler
+    3. Sistem promptu (ilk 2 mesaj) ve son 6 mesaj her zaman aynen korunur
+    """
     h = S.history
     n = len(h)
+    if n <= 4:
+        return
+
+    # Adım 1: Eski mesajlardaki büyük içerikleri kırp (son 6 mesaj hariç)
     for i in range(2, max(2, n - 6)):
         c = h[i]["content"]
         if not isinstance(c, str):
             continue
         if h[i]["role"] == "assistant":
             c = shrink_assistant(c)
-        elif len(c) > 1800:
-            c = c[:900] + "\n...[geçmişte kısaltıldı]...\n" + c[-600:]
+        elif len(c) > 1600:
+            c = c[:800] + "\n...[geçmişte kısaltıldı]...\n" + c[-500:]
         h[i]["content"] = c
-    if n > 44:
-        del h[4:n - 34]
+
+    # Adım 2: Toplam karakter/mesaj kontrolü (Genspark sunucu sıkıştırma sınırının altında kal)
+    total_chars = sum(len(str(m.get("content", ""))) for m in h)
+    if force or total_chars > 28000 or n > 20:
+        keep_recent = 6  # Son 3 tur (6 mesaj) aynen korunur
+        if n <= 2 + keep_recent:
+            return
+        old_msgs = h[2:-keep_recent]
+        if not old_msgs:
+            return
+
+        # Özetlenecek metni hazırla
+        summary_parts = []
+        for msg in old_msgs:
+            role = "KULLANICI" if msg.get("role") == "user" else "AJAN"
+            content = str(msg.get("content", ""))
+            if len(content) > 1000:
+                content = content[:500] + "\n[...]\n" + content[-500:]
+            summary_parts.append(f"[{role}]: {content}")
+        summary_input = "\n---\n".join(summary_parts)
+        if len(summary_input) > 10000:
+            summary_input = summary_input[:5000] + "\n[...orta bölüm atlandı...]\n" + summary_input[-5000:]
+
+        state_txt = _build_ui_state_text()
+        summary_reply = ""
+        if S.session is not None:
+            try:
+                compact_prompt = (
+                    "Aşağıdaki kodlama ajanı sohbet geçmişini KISA ve YAPISAL özetle (maks 500 kelime). "
+                    "[ACTION] bloğu YAZMA. Sadece şunları maddeler halinde yaz:\n"
+                    "1. Asıl hedef\n2. Değiştirilen/okunan dosyalar ve ne yapıldığı\n"
+                    "3. Karşılaşılan hatalar ve çözümleri\n4. Kaldığımız yer ve sıradaki adım\n\n"
+                    f"Mevcut Durum:\n{state_txt}\n\nGeçmiş:\n{summary_input}"
+                )
+                for chunk in gs.chat_with_genspark(
+                    S.session,
+                    user_prompt=compact_prompt,
+                    history=[],
+                    model_id=S.model["id"],
+                    enable_search=False,
+                ):
+                    summary_reply += chunk
+                summary_reply = clean_reply(summary_reply)
+                summary_reply = re.sub(r"\[ACTION\].*?\[/ACTION\]", "", summary_reply, flags=re.S).strip()
+            except Exception:
+                summary_reply = ""
+
+        if len(summary_reply) < 40:
+            summary_reply = _ui_fallback_summary(old_msgs)
+
+        _UI_STATE["compact_count"] += 1
+        compact_msg = {
+            "role": "user",
+            "content": (
+                f"[BAĞLAM ÖZETİ #{_UI_STATE['compact_count']}] "
+                f"(Önceki {len(old_msgs)} mesaj sıkıştırıldı — kaldığın yerden devam et)\n\n"
+                f"{summary_reply}\n\n"
+                + (f"İş Durumu:\n{state_txt}" if state_txt else "")
+            ),
+        }
+        compact_ack = {
+            "role": "assistant",
+            "content": "Anlaşıldı. Önceki bağlamı ve iş durumunu aldım, kaldığım yerden devam ediyorum.",
+        }
+
+        new_h = h[:2] + [compact_msg, compact_ack] + h[-keep_recent:]
+        new_chars = sum(len(str(m.get("content", ""))) for m in new_h)
+        saved_tokens = max(0, (total_chars - new_chars) // 3)
+        emit("notice", level="info", text=f"⚡ Auto-compact #{_UI_STATE['compact_count']}: {n} → {len(new_h)} mesaj | ~{saved_tokens} token tasarruf")
+        S.history = new_h
 
 
 # ==============================================================================
@@ -808,8 +1018,22 @@ def make_attachments(raw_files: List[dict]) -> List[dict]:
     return prepared
 
 
-def stream_once(prompt: str, raw_files: Optional[List[dict]] = None) -> Tuple[str, bool]:
-    reply, shown, pending, next_prog, looped = "", 0, False, 1500, False
+LEAK_PREFIXES = ("<compressed-history", "<turn", "</compressed-history", "</turn")
+
+
+def _safe_delta_limit(reply: str, raw_limit: int) -> int:
+    """Akış sırasında <compressed-history> veya <turn> etiketi başlangıcını UI'ya sızdırmamak için bekletir."""
+    tail = reply[:raw_limit]
+    lt = tail.rfind("<")
+    if lt != -1 and raw_limit - lt <= 22:
+        frag = tail[lt:].lower()
+        if any(p.startswith(frag) or frag.startswith(p) for p in LEAK_PREFIXES):
+            return lt
+    return raw_limit
+
+
+def stream_once(prompt: str, raw_files: Optional[List[dict]] = None) -> Tuple[str, bool, bool]:
+    reply, shown, pending, next_prog, looped, leaked = "", 0, False, 1500, False, False
     attachments = make_attachments(raw_files or [])
     gen = gs.chat_with_genspark(S.session, user_prompt=prompt, history=S.history,
                                 model_id=S.model["id"], enable_search=True,
@@ -819,6 +1043,12 @@ def stream_once(prompt: str, raw_files: Optional[List[dict]] = None) -> Tuple[st
             if S.stop:
                 raise Stopped()
             reply += chunk
+
+            # compressed-history / turn sızıntısı tespiti — anında kes
+            if "<compressed-history>" in reply or "<turn role=" in reply or "</turn>" in reply:
+                leaked = True
+                break
+
             idx = reply.find("[ACTION]")
             if idx == -1:
                 limit = len(reply)
@@ -826,6 +1056,7 @@ def stream_once(prompt: str, raw_files: Optional[List[dict]] = None) -> Tuple[st
                     if "[ACTION]".startswith(reply[-k:]):
                         limit = len(reply) - k
                         break
+                limit = _safe_delta_limit(reply, limit)
             else:
                 limit = idx
                 if not pending:
@@ -851,11 +1082,11 @@ def stream_once(prompt: str, raw_files: Optional[List[dict]] = None) -> Tuple[st
             gen.close()
         except Exception:
             pass
-    return reply, looped
+    return reply, looped, leaked
 
 
 def ask_model(prompt: str, raw_files: Optional[List[dict]] = None) -> str:
-    cur, loop_retries, net_retries, empty_retries = prompt, 0, 0, 0
+    cur, loop_retries, net_retries, empty_retries, leak_retries = prompt, 0, 0, 0, 0
     while True:
         if S.stop:
             raise Stopped()
@@ -864,7 +1095,7 @@ def ask_model(prompt: str, raw_files: Optional[List[dict]] = None) -> str:
         set_status("thinking", f"{S.model['name']} düşünüyor…")
         emit("assistant_start")
         try:
-            reply, looped = stream_once(cur, raw_files)
+            reply, looped, leaked = stream_once(cur, raw_files)
         except gs.CreditExhaustedError:
             emit("assistant_reset")
             failover("kredi tükendi")
@@ -885,6 +1116,23 @@ def ask_model(prompt: str, raw_files: Optional[List[dict]] = None) -> str:
                 time.sleep(4)
             continue
 
+        if leaked:
+            emit("assistant_reset")
+            leak_retries += 1
+            cleaned = clean_reply(reply)
+            if leak_retries <= 2:
+                emit("notice", level="warn", text=f"⚡ Geçmiş sızıntısı (<compressed-history>) engellendi, bağlam sıkıştırılıp yeniden deneniyor ({leak_retries}/2)…")
+                compact_history(force=True)
+                cur = prompt + ("\n\n(UYARI: Önceki yanıtında <compressed-history> veya <turn> gibi iç sistem etiketleri sızdırdın. "
+                                "Bunları ASLA yazma. SADECE geçerli [ACTION]...[/ACTION] blokları veya düz Türkçe özet yaz.)")
+                time.sleep(1.5)
+                continue
+            if cleaned:
+                emit("assistant_end", text=visible_text(cleaned))
+                refresh_balance()
+                return cleaned
+            raise RuntimeError("Model üst üste geçmiş sızıntısı (<compressed-history>) üretti.")
+
         if looped:
             emit("assistant_reset")
             loop_retries += 1
@@ -902,7 +1150,8 @@ def ask_model(prompt: str, raw_files: Optional[List[dict]] = None) -> str:
             wait_seconds(25, "Genspark hız sınırı uyardı — bekleniyor")
             continue
 
-        if not reply.strip():
+        final = clean_reply(reply)
+        if not final.strip():
             emit("assistant_reset")
             empty_retries += 1
             if empty_retries > 2:
@@ -911,8 +1160,7 @@ def ask_model(prompt: str, raw_files: Optional[List[dict]] = None) -> str:
             time.sleep(2)
             continue
 
-        final = clean_reply(reply)
-        emit("assistant_end", text=visible_text(reply))
+        emit("assistant_end", text=visible_text(final))
         refresh_balance()
         return final
 
@@ -926,6 +1174,7 @@ def run_tool_with_events(call: dict) -> str:
     emit("tool_start", id=tid, tool=name, args=display_args(call.get("args")))
     set_status("tool", f"Araç: {name}")
     res = execute_tool(call)
+    _track_ui_action(call, res.get("out", ""))
     emit("tool_result", id=tid, ok=res["ok"], summary=res.get("summary", ""), output=trunc(res["out"], 2500),
          diff=res.get("diff"), path=res.get("path"))
     if res.get("diff"):
@@ -938,29 +1187,48 @@ def run_agent(user_text: str, raw_files: Optional[List[dict]] = None):
     emit("run_start")
     try:
         ensure_session()
+        if not _UI_STATE["goal"]:
+            _UI_STATE["goal"] = user_text[:200]
         prompt = user_text
-        for _ in range(MAX_STEPS):
+        json_retries = 0
+        recent_sigs = []
+        while not S.stop:
             compact_history()
             reply = ask_model(prompt, raw_files)
             raw_files = []
+            actions, errors = parse_actions(reply)
+            if not actions and errors:
+                json_retries += 1
+                if json_retries <= 2:
+                    emit("notice", level="warn", text=f"{errors[0]} Hatalı yanıt geçmişe eklenmedi, yeniden deneniyor ({json_retries}/2).")
+                    prompt = (prompt + f"\n\n(ÖNEMLİ DÜZELTME: Önceki yanıtındaki [ACTION] JSON'ı geçersizdi: {errors[0]}. "
+                              "Lütfen SADECE geçerli JSON içeren [ACTION]...[/ACTION] bloğu yaz.)")
+                    continue
+            json_retries = 0
             S.history.append({"role": "user", "content": prompt})
             S.history.append({"role": "assistant", "content": reply})
-            actions, errors = parse_actions(reply)
             if not actions and not errors:
                 finish_plan()
                 break
             results = []
+            step_sigs = []
             for i, a in enumerate(actions[:MAX_ACTIONS], 1):
                 if S.stop:
                     raise Stopped()
+                step_sigs.append(f"{a.get('tool')}:{json.dumps(a.get('args', {}), sort_keys=True, ensure_ascii=False)}")
                 results.append(f"[{i}] {a.get('tool')}\n{run_tool_with_events(a)}")
             for e in errors:
                 results.append("HATA: " + e)
                 emit("notice", level="warn", text=e)
+            sig = "|".join(step_sigs)
+            recent_sigs.append(sig)
+            if len(recent_sigs) > 4:
+                recent_sigs.pop(0)
+            stuck_note = ""
+            if len(recent_sigs) == 4 and len(set(recent_sigs)) == 1 and sig:
+                stuck_note = "\n(UYARI: Aynı işlemi arka arkaya 4 kez tekrarladın. Farklı bir yaklaşım dene veya görev bittiyse [ACTION] olmadan özet ver.)"
             prompt = ("[TOOL_RESULT]\n" + "\n\n".join(results) +
-                      "\n[/TOOL_RESULT]\nSonuçlara göre devam et; görev bittiyse [ACTION] yazmadan kısa özet ver.")
-        else:
-            emit("notice", level="warn", text=f"{MAX_STEPS} adım sınırına ulaşıldı. Devam etmesi için 'devam et' yaz.")
+                      "\n[/TOOL_RESULT]\nSonuçlara göre devam et; görev bittiyse [ACTION] yazmadan kısa özet ver." + stuck_note)
     except Stopped:
         emit("notice", level="warn", text="Kullanıcı tarafından durduruldu.")
     except Exception as e:
