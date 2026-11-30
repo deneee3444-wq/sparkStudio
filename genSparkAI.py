@@ -1131,14 +1131,39 @@ def chat_with_genspark(
 
     messages_payload = []
     for h in history:
+        content = h.get("content", "")
+        # Geçmişteki çok büyük mesajları payload'a eklerken kırp
+        if isinstance(content, str) and len(content) > 6000:
+            content = content[:3000] + "\n[...geçmiş kırpıldı...]\n" + content[-3000:]
         messages_payload.append({
             "role": h.get("role", "user"),
             "id": h.get("id", str(uuid.uuid4())),
-            "content": h.get("content", ""),
+            "content": content,
             "pending": False,
             "sendStatus": "success",
-            "_deepDiveStateNegContent": h.get("content", "") if isinstance(h.get("content"), str) else "",
+            "_deepDiveStateNegContent": content if isinstance(content, str) else "",
         })
+
+    # Payload toplam boyut kontrolü — Genspark backend sıkıştırmasını (<compressed-history>) tetiklememek için
+    total_payload_chars = sum(len(str(m.get("content", ""))) for m in messages_payload)
+    if total_payload_chars > _MAX_CONTEXT_CHARS and len(messages_payload) > 4:
+        # İlk 2 mesajı (sistem talimatı olabilir) koru, sondan bütçeye sığan mesajları al
+        head = messages_payload[:2]
+        tail = messages_payload[2:]
+        budget = max(8000, _MAX_CONTEXT_CHARS - sum(len(str(m.get("content", ""))) for m in head))
+        kept_tail = []
+        used = 0
+        for m in reversed(tail):
+            mlen = len(str(m.get("content", "")))
+            if used + mlen > budget and kept_tail:
+                break
+            kept_tail.append(m)
+            used += mlen
+        kept_tail.reverse()
+        overflow_chars = total_payload_chars - (sum(len(str(m.get("content", ""))) for m in head) + used)
+        print(f"[⚠ PAYLOAD KORUMA] Toplam ~{total_payload_chars // _CHARS_PER_TOKEN} token → "
+              f"eski ara mesajlar kırpılıyor (~{max(0, overflow_chars) // _CHARS_PER_TOKEN} token tasarruf)")
+        messages_payload = head + kept_tail
 
     # Ekler (dosyalar/görseller) varsa list content oluştur
     if attachments:
@@ -1191,7 +1216,7 @@ def chat_with_genspark(
         "push_token": "",
         "session_state": {
             "steps": [],
-            "messages": messages_payload,
+            "messages": messages_payload[-2:] if len(messages_payload) > 2 else messages_payload,
         },
         "last_seen_event_index": -1,
         "chat_session_id": None,
@@ -1209,6 +1234,7 @@ def chat_with_genspark(
         raise RuntimeError(f"Genspark ask_proxy sunucu hatası (HTTP {res.status_code})")
 
     streamed_any = False
+    _leak_buf = ""  # Biriken delta parçalarında sızıntı tespiti için tampon
     for raw_line in res.iter_lines():
         if not raw_line:
             continue
@@ -1225,9 +1251,27 @@ def chat_with_genspark(
         except Exception:
             continue
 
-        # Delta stream
+        # Delta stream — backend metadata sızıntısı filtresi
         delta = obj.get("delta")
         if delta:
+            # Genspark backend'i <compressed-history> / <turn> bloklarını
+            # delta olarak gönderebilir — bunlar model çıktısı değil, atla
+            if "<compressed-history" in delta or "</compressed-history>" in delta:
+                print(f"\n[⚠ STREAM FİLTRE] <compressed-history> delta'da yakalandı, atlanıyor ({len(delta)} karakter)")
+                continue
+            if "<turn role=" in delta or "</turn>" in delta:
+                print(f"\n[⚠ STREAM FİLTRE] <turn> delta'da yakalandı, atlanıyor ({len(delta)} karakter)")
+                continue
+
+            # Parçalı sızıntı tespiti: tag birden fazla delta'ya bölünebilir
+            _leak_buf += delta
+            if len(_leak_buf) > 200:
+                _leak_buf = _leak_buf[-80:]
+            if "<compressed-history" in _leak_buf or "<turn role=" in _leak_buf:
+                print(f"\n[⚠ STREAM FİLTRE] Parçalı sızıntı yakalandı, tampon temizleniyor")
+                _leak_buf = ""
+                continue
+
             streamed_any = True
             yield delta
             continue
@@ -1259,7 +1303,165 @@ def chat_with_genspark(
 
 
 # ==============================================================================
-#  BÖLÜM 5: İNTERAKTİF SOHBET VE KOMUT YÖNETİMİ
+#  BÖLÜM 5: SOHBET GEÇMİŞ YÖNETİMİ (CLAUDE CODE / AIDER TARZI)
+# ==============================================================================
+# Karakter→Token oranı: Türkçe+kod karışık içerik için ~3 karakter ≈ 1 token
+_CHARS_PER_TOKEN = 3
+# Genspark backend'inin <compressed-history> sıkıştırmasını tetiklemeyen güvenli sınır
+_MAX_CONTEXT_TOKENS = 12000
+_MAX_CONTEXT_CHARS = _MAX_CONTEXT_TOKENS * _CHARS_PER_TOKEN  # ~36000 karakter
+# Auto-compact tetikleme oranı (%75 = ~9000 token / ~27000 karakter)
+_COMPACT_TRIGGER_RATIO = 0.75
+# Son kaç mesaj çifti (user+assistant) her zaman aynen korunur
+_KEEP_RECENT_PAIRS = 3  # 3 çift = 6 mesaj
+# Compact sayacı
+_chat_compact_count = 0
+
+_COMPRESSED_HIST_RE = re.compile(r"<compressed-history>.*?</compressed-history>", re.S | re.I)
+_COMPRESSED_HIST_OPEN_RE = re.compile(r"<compressed-history>.*", re.S | re.I)
+_TURN_BLOCK_RE = re.compile(r"<turn\s+role=\"[^\"]*\">.*?(?:</turn>|$)", re.S | re.I)
+_TURN_TAG_RE = re.compile(r"</?turn[^>]*>", re.I)
+_SYS_LEAK_RE = re.compile(
+    r"(?:You are (?:GPT|Claude|Gemini|a large language model)[^\n]{0,200}\n?"
+    r"|Knowledge cutoff:[^\n]*\n?"
+    r"|Current date:[^\n]*\n?"
+    r"|Image input capabilities:[^\n]*\n?"
+    r"|You can access realtime search and other tools[^\n]*\n?)",
+    re.I,
+)
+
+
+def strip_compressed_history_leak(text: str) -> str:
+    """Genspark backend'inden veya modelden sızan <compressed-history> / <turn> bloklarını temizler."""
+    if not text:
+        return text
+    text = _COMPRESSED_HIST_RE.sub("", text)
+    text = _COMPRESSED_HIST_OPEN_RE.sub("", text)
+    text = _TURN_BLOCK_RE.sub("", text)
+    text = _TURN_TAG_RE.sub("", text)
+    text = _SYS_LEAK_RE.sub("", text)
+    text = re.sub(r"\n{4,}", "\n\n", text)
+    return text.strip()
+
+
+def has_compressed_history_leak(text: str) -> bool:
+    """Metinde Genspark iç geçmiş sızıntısı olup olmadığını kontrol eder."""
+    if not text:
+        return False
+    return bool(
+        "<compressed-history>" in text
+        or "<turn role=" in text
+        or "</turn>" in text
+    )
+
+
+def _estimate_history_chars(history: List[Dict]) -> int:
+    """Geçmişteki toplam karakter sayısını hesaplar."""
+    return sum(len(str(m.get("content", ""))) for m in history)
+
+
+def _estimate_history_tokens(history: List[Dict]) -> int:
+    """Geçmişteki yaklaşık token sayısını hesaplar."""
+    return _estimate_history_chars(history) // _CHARS_PER_TOKEN
+
+
+def _smart_compact_history(
+    session: "cffi_requests.Session",
+    history: List[Dict],
+    model_id: str,
+) -> List[Dict]:
+    """
+    Claude Code tarzı akıllı geçmiş sıkıştırma.
+
+    Strateji:
+    1. Toplam karakter sayısı eşiği aşınca tetiklenir
+    2. Son KEEP_RECENT_PAIRS çift mesaj aynen korunur
+    3. Eski mesajlar modele özetletilir
+    4. Özetin yerine tek bir özet mesajı konur
+    """
+    global _chat_compact_count
+
+    total_chars = _estimate_history_chars(history)
+    trigger_chars = int(_MAX_CONTEXT_CHARS * _COMPACT_TRIGGER_RATIO)
+
+    # Henüz compact gerekmez
+    if total_chars < trigger_chars and len(history) <= 24:
+        return history
+
+    recent_count = _KEEP_RECENT_PAIRS * 2  # 4 çift = 8 mesaj
+    if len(history) <= recent_count + 2:
+        return history  # Yeterli mesaj yok
+
+    recent_msgs = history[-recent_count:]
+    old_msgs = history[:-recent_count]
+
+    if not old_msgs:
+        return history
+
+    est_tokens = total_chars // _CHARS_PER_TOKEN
+    print(f"\n[⚡ AUTO-COMPACT] Context ~{est_tokens} token → sıkıştırılıyor...")
+
+    # Özetlenecek bölümü metin olarak hazırla
+    summary_parts = []
+    for msg in old_msgs:
+        role_label = "KULLANICI" if msg.get("role") == "user" else "ASISTAN"
+        content = str(msg.get("content", ""))
+        if len(content) > 1200:
+            content = content[:600] + "\n[...kırpıldı...]\n" + content[-600:]
+        summary_parts.append(f"[{role_label}]: {content}")
+
+    summary_text = "\n---\n".join(summary_parts)
+    if len(summary_text) > 10000:
+        summary_text = summary_text[:5000] + "\n[... orta bölüm kırpıldı ...]\n" + summary_text[-5000:]
+
+    compact_prompt = (
+        "Aşağıdaki sohbet geçmişini KISA ve YAPISAL olarak özetle (maks 500 kelime). "
+        "Konuşmanın ana konuları, kullanıcının istekleri, verilen önemli cevaplar ve sonuçları içersin. "
+        "SADECE düz metin özet yaz, başka hiçbir şey ekleme.\n\n"
+        f"Özetlenecek Geçmiş ({len(old_msgs)} mesaj):\n{summary_text}"
+    )
+
+    try:
+        summary_reply = ""
+        for chunk in chat_with_genspark(
+            session,
+            user_prompt=compact_prompt,
+            history=[],  # Özet için boş geçmiş
+            model_id=model_id,
+            enable_search=False,
+        ):
+            summary_reply += chunk
+
+        if len(summary_reply) < 30:
+            # Çok kısa özet → basit fallback
+            summary_reply = f"Önceki {len(old_msgs)} mesajda çeşitli konular tartışıldı."
+
+    except Exception as e:
+        print(f"[!] Özet oluşturma hatası: {e}. Basit kırpma uygulanıyor...")
+        summary_reply = f"Önceki {len(old_msgs)} mesajda çeşitli konular tartışıldı."
+
+    _chat_compact_count += 1
+
+    # Yeni sıkıştırılmış geçmiş
+    compact_msg = {
+        "role": "user",
+        "content": f"[BAĞLAM ÖZETİ #{_chat_compact_count}] Önceki {len(old_msgs)} mesajın özeti:\n{summary_reply}"
+    }
+    compact_ack = {
+        "role": "assistant",
+        "content": "Önceki bağlamı anladım, devam edebiliriz."
+    }
+
+    new_history = [compact_msg, compact_ack] + recent_msgs
+    new_chars = _estimate_history_chars(new_history)
+    saved = (total_chars - new_chars) // _CHARS_PER_TOKEN
+    print(f"[✓ COMPACT] {len(history)} → {len(new_history)} mesaj | ~{saved} token tasarruf")
+
+    return new_history
+
+
+# ==============================================================================
+#  BÖLÜM 5b: İNTERAKTİF SOHBET VE KOMUT YÖNETİMİ
 # ==============================================================================
 def print_help():
     print("""
@@ -1274,6 +1476,8 @@ def print_help():
   /s, /search               : Canlı Web Arama özelliğini Açar / Kapatır
   /b, /balance              : Kalan kredi bakiyenizi sorgular
   /c, /clear                : Sohbet geçmişini temizler (yeni konuşma)
+  /compact                  : Geçmişi manuel sıkıştırır (token tasarrufu)
+  /status                   : Context doluluk durumunu gösterir
   /h, /help                 : Bu yardım menüsünü görüntüler
   /new                      : Mevcut oturumu bırakıp sıfırdan yeni hesap açar
   q, exit, quit             : Sohbeti sonlandırır
@@ -1304,6 +1508,7 @@ def run_interactive_chat(
     print(f"  Aktif Hesap : {account_email}")
     print(f"  Seçili Model: {active_model['name']} ({active_model['multiplier']}) [{active_model['id']}]")
     print(f"  Web Arama   : {'Açık' if enable_search else 'Kapalı'}")
+    print(f"  Context     : Auto-Compact aktif (~{_MAX_CONTEXT_TOKENS} token sınırı)")
     if staged_attachments:
         names = [a.get("_local_info", {}).get("name", "dosya") for a in staged_attachments]
         print(f"  Ekli Dosyalar: {', '.join(names)}")
@@ -1352,9 +1557,14 @@ def run_interactive_chat(
     # Ana İnteraktif Döngü
     while True:
         try:
-            search_tag = "Arama: Açık" if enable_search else "Arama: Kapalı"
-            attach_tag = f" | 📎 {len(staged_attachments)} Ek" if staged_attachments else ""
-            prompt_label = f"[{active_model['name']} | {search_tag}{attach_tag}] Sen: "
+            # Context durumu göstergesi
+            ctx_tokens = _estimate_history_tokens(history)
+            ctx_pct = min(100, int((ctx_tokens / _MAX_CONTEXT_TOKENS) * 100))
+            ctx_bar = f"[{'█' * (ctx_pct // 5)}{'░' * (20 - ctx_pct // 5)}] {ctx_pct}%"
+
+            search_tag = "🔍" if enable_search else "⛔"
+            attach_tag = f" | 📎{len(staged_attachments)}" if staged_attachments else ""
+            prompt_label = f"[{active_model['name']} | {search_tag}{attach_tag} | ctx:{ctx_bar}] Sen: "
             user_input = input(prompt_label).strip()
 
             if not user_input:
@@ -1380,7 +1590,25 @@ def run_interactive_chat(
             if user_input.lower() in ["/c", "/clear", "/temizle"]:
                 history.clear()
                 staged_attachments.clear()
+                global _chat_compact_count
+                _chat_compact_count = 0
                 print("\n[+] Sohbet geçmişi ve ekler sıfırlandı. Yeni bir konuya başlayabilirsiniz.\n")
+                continue
+
+            # Manuel compact komutu
+            if user_input.lower() in ["/compact", "/sıkıştır"]:
+                print("[*] Manuel compact tetikleniyor...")
+                history = _smart_compact_history(session, history, active_model["id"])
+                continue
+
+            # Context durum komutu
+            if user_input.lower() in ["/status", "/durum"]:
+                _ctx = _estimate_history_tokens(history)
+                print(f"\n[📊 Context Durumu]")
+                print(f"  Mesaj sayısı   : {len(history)}")
+                print(f"  Tahmini token  : ~{_ctx} / {_MAX_CONTEXT_TOKENS}")
+                print(f"  Kullanım       : %{min(100, int((_ctx / _MAX_CONTEXT_TOKENS) * 100))}")
+                print(f"  Compact sayısı : {_chat_compact_count}\n")
                 continue
 
             # Web Arama aç/kapa komutu
@@ -1476,7 +1704,9 @@ def run_interactive_chat(
                     print(f"\n[+] Aktif Model Güncellendi -> {active_model['name']} ({active_model['multiplier']})\n")
                 continue
 
-            # Canlı Model Yanıtı
+            # Canlı Model Yanıtı — önce auto-compact kontrol et
+            history = _smart_compact_history(session, history, active_model["id"])
+
             print(f"\n{active_model['name']}: ", end="", flush=True)
             bot_reply = ""
             att_to_send = list(staged_attachments)
@@ -1504,8 +1734,17 @@ def run_interactive_chat(
                 else:
                     hist_user = user_input
 
+                # Sızıntı varsa temizle, çok uzun mesajları geçmişe eklerken kırp (token tasarrufu)
+                bot_reply = strip_compressed_history_leak(bot_reply)
+                if len(hist_user) > 6000:
+                    hist_user = hist_user[:3000] + "\n[...kırpıldı...]\n" + hist_user[-3000:]
+                if len(bot_reply) > 8000:
+                    bot_reply_trimmed = bot_reply[:4000] + "\n[...kırpıldı...]\n" + bot_reply[-4000:]
+                else:
+                    bot_reply_trimmed = bot_reply
+
                 history.append({"role": "user", "content": hist_user})
-                history.append({"role": "assistant", "content": bot_reply})
+                history.append({"role": "assistant", "content": bot_reply_trimmed})
 
             except CreditExhaustedError as ce:
                 print(f"\n\n[!] DİKKAT: {ce}")
