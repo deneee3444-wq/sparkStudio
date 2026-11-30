@@ -1264,14 +1264,14 @@ def main():
     srv, port = None, a.port
     for port in range(a.port, a.port + 20):
         try:
-            srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
             break
         except OSError:
             continue
     if not srv:
         sys.exit("Boş port bulunamadı.")
     srv.daemon_threads = True
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://0.0.0.0:{port}/"
     print("=" * 62)
     print("  SPARK AGENT IDE")
     print(f"  Çalışma klasörü : {WORKSPACE}")
