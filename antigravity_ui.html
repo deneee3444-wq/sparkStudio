@@ -3,9 +3,13 @@
 <head>
 <meta charset='utf-8'>
 <title>Spark Studio</title>
-<link rel='icon' type='image/svg+xml' href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236f8fff'/%3E%3Cstop offset='1' stop-color='%234a5fe0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath fill='white' d='M14 4c.8 6.2 3.8 9.2 10 10-6.2.8-9.2 3.8-10 10-.8-6.2-3.8-9.2-10-10 6.2-.8 9.2-3.8 10-10z'/%3E%3Cpath fill='white' d='M24.5 20.5c.4 2.7 1.3 3.6 4 4-2.7.4-3.6 1.3-4 4-.4-2.7-1.3-3.6-4-4 2.7-.4 3.6-1.3 4-4z'/%3E%3C/svg%3E">
 <meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
-<meta name='theme-color' content='#09090c'>
+<meta name='theme-color' content='#0a0908'>
+<meta name='mobile-web-app-capable' content='yes'>
+<meta name='apple-mobile-web-app-capable' content='yes'>
+<meta name='apple-mobile-web-app-title' content='Spark Studio'>
+<meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'>
+<link id='favicon' rel='icon' type='image/svg+xml' href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb347'/%3E%3Cstop offset='1' stop-color='%23ff5f6d'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.34'/%3E%3Cstop offset='.55' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='10' fill='url(%23g)'/%3E%3Crect width='32' height='32' rx='10' fill='url(%23h)'/%3E%3Cg fill='%231f0f06' stroke='%231f0f06' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M15 7C15.9 13 19 16.1 25 17 19 17.9 15.9 21 15 27 14.1 21 11 17.9 5 17 11 16.1 14.1 13 15 7z'/%3E%3Cpath d='M24.5 4C24.8 6.4 26.1 7.7 28.5 8 26.1 8.3 24.8 9.6 24.5 12 24.2 9.6 22.9 8.3 20.5 8 22.9 7.7 24.2 6.4 24.5 4z'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 /* Spark Studio - tasarim sistemi v2 */
@@ -578,14 +582,29 @@ body{padding:0;gap:0}
 #composer{border-radius:22px}
 .welcome h1{font-size:26px}
 }
+/* --- Katman ve dokunmatik düzeltmeleri --- */
+.hdr{position:relative;z-index:100}
+#setpop,#histpop,#mpop{z-index:220}
+#newrow .ib{width:28px;height:28px;border-radius:8px}
+#newok{color:var(--g)}
+#newno{color:var(--r)}
+#tgrip{height:7px;flex:none;cursor:ns-resize;position:relative}
+#tgrip::after{content:'';position:absolute;left:50%;top:2px;width:34px;height:3px;border-radius:3px;background:var(--b2);transform:translateX(-50%);opacity:.8}
+#term:not(.min) #tgrip:hover::after{background:var(--ac)}
+@media (max-width:720px){
+  .hdr{z-index:120}
+  #setpop,#histpop,#mpop{z-index:300}
+  #newrow{margin-left:6px;margin-right:6px}
+  #newrow .ib{width:36px;height:36px}
+}
 </style>
 </head>
 <body>
 <svg width='0' height='0' style='position:absolute' aria-hidden='true'><defs>
 <symbol id='i-sparkles' viewBox='0 0 24 24'><path d='M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z'/><path d='M19 3v4M17 5h4M5 17v4M3 19h4'/></symbol>
-<symbol id='i-folder' viewBox='0 0 24 24'><path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/></symbol>
-<symbol id='i-folder-open' viewBox='0 0 24 24'><path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2H3z'/><path d='M3 11h19l-2 7a2 2 0 0 1-1.9 1.5H5a2 2 0 0 1-2-2z'/></symbol>
-<symbol id='i-file' viewBox='0 0 24 24'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/><path d='M14 3v5h5'/></symbol>
+<symbol id='i-folder' viewBox='0 0 24 24'><path d='M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.5.7L11.5 7H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' style='fill:currentColor;fill-opacity:var(--df,.2)'/><path d='M3 10.5h18'/></symbol>
+<symbol id='i-folder-open' viewBox='0 0 24 24'><path d='M3 17V7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.5.7L11.5 7H18a2 2 0 0 1 2 2v1'/><path d='M3.4 18.2l2.1-6.6A2 2 0 0 1 7.4 10H21a1 1 0 0 1 1 1.3l-1.9 6.2A2 2 0 0 1 18.2 19H5a1.6 1.6 0 0 1-1.6-.8z' style='fill:currentColor;fill-opacity:var(--df,.2)'/></symbol>
+<symbol id='i-file' viewBox='0 0 24 24'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z' style='fill:currentColor;fill-opacity:var(--df,.14)'/><path d='M14 3v4a1 1 0 0 0 1 1h4'/></symbol>
 <symbol id='i-file-plus' viewBox='0 0 24 24'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/><path d='M14 3v5h5M12 12v6M9 15h6'/></symbol>
 <symbol id='i-folder-plus' viewBox='0 0 24 24'><path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><path d='M12 11v6M9 14h6'/></symbol>
 <symbol id='i-refresh' viewBox='0 0 24 24'><path d='M21 12a9 9 0 1 1-3-6.7L21 8'/><path d='M21 3v5h-5'/></symbol>
@@ -620,11 +639,18 @@ body{padding:0;gap:0}
 <symbol id='i-list' viewBox='0 0 24 24'><path d='M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'/></symbol>
 <symbol id='i-panel-left' viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='16' rx='3'/><path d='M9.5 4v16'/><path d='M6 4H9.5V20H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z' style='fill:currentColor;fill-opacity:var(--pf,0);stroke:none'/></symbol>
 <symbol id='i-panel-right' viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='16' rx='3'/><path d='M14.5 4v16'/><path d='M18 4H14.5V20H18a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3z' style='fill:currentColor;fill-opacity:var(--pf,0);stroke:none'/></symbol>
-<symbol id='i-logo' viewBox='0 0 32 32'><path d='M14 4c.8 6.2 3.8 9.2 10 10-6.2.8-9.2 3.8-10 10-.8-6.2-3.8-9.2-10-10 6.2-.8 9.2-3.8 10-10z'/><path d='M24.5 20.5c.4 2.7 1.3 3.6 4 4-2.7.4-3.6 1.3-4 4-.4-2.7-1.3-3.6-4-4 2.7-.4 3.6-1.3 4-4z'/></symbol>
+<symbol id='i-logo' viewBox='0 0 32 32'><path d='M15 7C15.9 13 19 16.1 25 17 19 17.9 15.9 21 15 27 14.1 21 11 17.9 5 17 11 16.1 14.1 13 15 7z'/><path d='M24.5 4C24.8 6.4 26.1 7.7 28.5 8 26.1 8.3 24.8 9.6 24.5 12 24.2 9.6 22.9 8.3 20.5 8 22.9 7.7 24.2 6.4 24.5 4z'/></symbol>
 <symbol id='i-history' viewBox='0 0 24 24'><path d='M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5'/><path d='M3.5 3.5v5h5'/><path d='M12 7.5V12l3 2'/></symbol>
 <symbol id='i-arrow-down' viewBox='0 0 24 24'><path d='M12 5v14M19 12l-7 7-7-7'/></symbol>
 <symbol id='i-zap' viewBox='0 0 24 24'><path d='M13 2L4 14h7l-1 8 9-12h-7z'/></symbol>
 <symbol id='i-bolt-check' viewBox='0 0 24 24'><path d='M20 6L9 17l-5-5'/></symbol>
+<symbol id='i-chev-u' viewBox='0 0 24 24'><path d='M6 15l6-6 6 6'/></symbol>
+<symbol id='i-f-code' viewBox='0 0 24 24'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z' style='fill:currentColor;fill-opacity:var(--df,.14)'/><path d='M14 3v4a1 1 0 0 0 1 1h4'/><path d='M10 12.5l-2 2 2 2M14 12.5l2 2-2 2'/></symbol>
+<symbol id='i-f-json' viewBox='0 0 24 24'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z' style='fill:currentColor;fill-opacity:var(--df,.14)'/><path d='M14 3v4a1 1 0 0 0 1 1h4'/><path d='M10 12.2c-1 .1-1.4.6-1.4 1.4v.4c0 .5-.3.9-.9 1 .6.1.9.5.9 1v.4c0 .8.4 1.3 1.4 1.4M14 12.2c1 .1 1.4.6 1.4 1.4v.4c0 .5.3.9.9 1-.6.1-.9.5-.9 1v.4c0 .8-.4 1.3-1.4 1.4'/></symbol>
+<symbol id='i-f-text' viewBox='0 0 24 24'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z' style='fill:currentColor;fill-opacity:var(--df,.14)'/><path d='M14 3v4a1 1 0 0 0 1 1h4'/><path d='M9 12.5h6M9 15.5h6M9 18.5h3.5'/></symbol>
+<symbol id='i-f-img' viewBox='0 0 24 24'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z' style='fill:currentColor;fill-opacity:var(--df,.14)'/><path d='M14 3v4a1 1 0 0 0 1 1h4'/><circle cx='10' cy='13' r='1.2'/><path d='M7 19l3.5-3.5 2.5 2.5 2-2 2 2'/></symbol>
+<symbol id='i-n-editor' viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='16' rx='3.5' style='fill:currentColor;fill-opacity:var(--df,.16)'/><path d='M3 9h18'/><path d='M10 13.5l-2 1.8 2 1.8M14 13.5l2 1.8-2 1.8'/></symbol>
+<symbol id='i-n-agent' viewBox='0 0 24 24'><path d='M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.2L8 20.8V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' style='fill:currentColor;fill-opacity:var(--df,.16)'/><path d='M12 7l.95 2.3 2.3.95-2.3.95L12 13.5l-.95-2.3-2.3-.95 2.3-.95z' style='fill:currentColor'/></symbol>
 </defs></svg>
 
 <header class='hdr'>
@@ -650,7 +676,7 @@ body{padding:0;gap:0}
       <button type='button' class='menu-row' id='bexport'><svg class='ic sm'><use href='#i-save'/></svg>Durumu Dışa Aktar (JSON)</button>
       <button type='button' class='menu-row' id='bimport'><svg class='ic sm'><use href='#i-folder-open'/></svg>Durumu İçe Aktar (JSON)</button>
       <input type='file' id='importfile' accept='.json,application/json' hidden>
-      <div class='hint'><span class='kbd'>Ctrl</span>+<span class='kbd'>B</span> gezgin · <span class='kbd'>Ctrl</span>+<span class='kbd'>L</span> ajan · <span class='kbd'>Ctrl</span>+<span class='kbd'>S</span> kaydet · <span class='kbd'>/</span> mesaj kutusu</div>
+
     </div>
   </div>
 </header>
@@ -662,7 +688,7 @@ body{padding:0;gap:0}
       <button type='button' class='ib' id='bnewdir' title='Yeni klasör' aria-label='Yeni klasör'><svg class='ic sm'><use href='#i-folder-plus'/></svg></button>
       <button type='button' class='ib' id='brf' title='Yenile' aria-label='Yenile'><svg class='ic sm'><use href='#i-refresh'/></svg></button>
     </div>
-    <div id='newrow' hidden><svg class='ic sm' id='newicon'><use href='#i-file'/></svg><input id='newinp' spellcheck='false' autocomplete='off' aria-label='Yeni öğe adı'></div>
+    <div id='newrow' hidden><svg class='ic sm' id='newicon'><use href='#i-file'/></svg><input id='newinp' spellcheck='false' autocomplete='off' enterkeyhint='done' aria-label='Yeni öğe adı'><button type='button' class='ib' id='newok' title='Oluştur' aria-label='Oluştur'><svg class='ic sm'><use href='#i-check'/></svg></button><button type='button' class='ib' id='newno' title='Vazgeç' aria-label='Vazgeç'><svg class='ic sm'><use href='#i-x'/></svg></button></div>
     <div id='tree' role='tree'></div>
   </aside>
 
@@ -678,14 +704,14 @@ body{padding:0;gap:0}
     </div>
     <div id='view'>
       <div class='welcome' id='wel'><div class='wbox'>
-        <span class='mark'><svg class='ic'><use href='#i-code'/></svg></span>
+        <span class='mark'><svg class='ic fill'><use href='#i-logo'/></svg></span>
         <h1>Çalışma alanın hazır</h1>
         <p>Bir dosya aç, yeni bir tane oluştur ya da ajana görev ver.</p>
         <div class='wact'>
           <button type='button' class='btn accent' id='wnew'><svg class='ic sm'><use href='#i-file-plus'/></svg>Yeni dosya</button>
           <button type='button' class='btn' id='wagent'><svg class='ic sm'><use href='#i-sparkles'/></svg>Ajana görev ver</button>
         </div>
-        <div class='wkeys'><span><span class='kbd'>Ctrl</span> + <span class='kbd'>S</span> kaydet</span><span><span class='kbd'>Ctrl</span> + <span class='kbd'>B</span> gezgin</span><span><span class='kbd'>/</span> ajana yaz</span></div>
+
         <div id='wsfull' class='mono'></div>
       </div></div>
       <div id='code' hidden>
@@ -704,8 +730,11 @@ body{padding:0;gap:0}
       </div>
     </div>
     <div id='term' class='min'>
-      <div class='ph' id='th'><span class='pt'><svg class='ic sm'><use href='#i-terminal'/></svg>Terminal</span><span class='sp'></span>
+      <div id='tgrip' title='Yüksekliği ayarla (çift tıkla: sıfırla)' aria-hidden='true'></div>
+      <div class='ph' id='th'><span class='pt'><svg class='ic sm'><use href='#i-terminal'/></svg>Terminal<i class='tdot' id='tdot' hidden></i></span><span class='sp'></span>
+        <button type='button' class='ib' id='tcopy' title='Çıktıyı kopyala' aria-label='Terminal çıktısını kopyala'><svg class='ic sm'><use href='#i-copy'/></svg></button>
         <button type='button' class='ib' id='tclr' title='Temizle' aria-label='Terminali temizle'><svg class='ic sm'><use href='#i-trash'/></svg></button>
+        <button type='button' class='ib' id='tmin' title='Terminali aç' aria-label='Terminali aç/kapat' aria-expanded='false' aria-controls='tout'><svg class='ic sm'><use href='#i-chev-u'/></svg></button>
       </div>
       <pre id='tout'></pre>
     </div>
@@ -762,7 +791,7 @@ body{padding:0;gap:0}
           <button type='button' class='sendbtn stop' id='bstop' title='Durdur' aria-label='Durdur' hidden><svg class='ic sm'><use href='#i-stop'/></svg></button>
         </div>
       </div>
-      <div class='cfoot'><span><span class='kbd'>Enter</span> gönder</span><span><span class='kbd'>Shift</span> + <span class='kbd'>Enter</span> yeni satır</span></div>
+
     </div>
   </aside>
 </main>
@@ -952,18 +981,26 @@ function build(el,p,d){(tree.cache[p]||[]).forEach(it=>{
 })}
 function showNew(mode){newMode=mode;$('#newrow').hidden=false;$('#newicon').innerHTML=`<use href='#i-${mode==='dir'?'folder':'file'}'/>`;const i=$('#newinp');i.value='';i.placeholder=mode==='dir'?'klasor_adi':'klasor/dosya.py';i.focus()}
 function hideNew(){$('#newrow').hidden=true;$('#newinp').value=''}
-$('#bnewfile').onclick=()=>showNew('file');
-$('#bnewdir').onclick=()=>showNew('dir');
-$('#newinp').addEventListener('keydown',async e=>{
-  if(e.key==='Escape'){hideNew();return}
-  if(e.key!=='Enter')return;
-  const p=e.target.value.trim();
-  if(!p)return hideNew();
+async function submitNew(){
+  const p=$('#newinp').value.trim();
+  if(!p){hideNew();return}
+  const mode=newMode;
   hideNew();
-  if(newMode==='dir'){const r=await api('/api/mkdir',{path:p});if(!r.ok)toast(r.error||'Klasör oluşturulamadı');else await refreshTree();return}
+  if(mode==='dir'){const r=await api('/api/mkdir',{path:p});if(!r.ok)toast(r.error||'Klasör oluşturulamadı');else{await refreshTree();toast('Klasör oluşturuldu')}return}
   const r=await api('/api/save',{path:p,content:'',crlf:false});
   if(!r.ok){toast(r.error||'Dosya oluşturulamadı');return}
-  await refreshTree();openFile(p);
+  await refreshTree();openFile(p);toast('Dosya oluşturuldu');
+}
+$('#newok').onclick=submitNew;
+$('#newno').onclick=hideNew;
+$('#bnewfile').onclick=()=>showNew('file');
+$('#bnewdir').onclick=()=>showNew('dir');
+$('#newinp').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();hideNew();return}
+  if(e.key==='Enter'){e.preventDefault();submitNew()}
+});
+$('#newrow').addEventListener('focusout',e=>{
+  if(!e.relatedTarget||!e.currentTarget.contains(e.relatedTarget))setTimeout(()=>{if(!$('#newrow').contains(document.activeElement))hideNew()},0)
 });
 $('#brf').onclick=()=>{refreshTree();refreshChanges()};
 function runTarget(path){
@@ -1072,10 +1109,24 @@ $('#bsave').onclick=()=>saveEditor(act);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&act&&act.type==='file'&&!act.binary){e.preventDefault();saveEditor(act)}});
 
 const tout=$('#tout');
-function tpush(h){tout.insertAdjacentHTML('beforeend',h);tout.scrollTop=tout.scrollHeight}
-$('#th').onclick=e=>{if(!e.target.closest('#tclr'))$('#term').classList.toggle('min')};
-$('#bterm').onclick=()=>$('#term').classList.toggle('min');
-$('#tclr').onclick=()=>{tout.innerHTML=''};
+function setTermOpen(open){
+  const term=$('#term');term.classList.toggle('min',!open);
+  $('#tmin').setAttribute('aria-expanded',String(open));
+  $('#tmin').setAttribute('title',open?'Terminali küçült':'Terminali aç');
+  $('#tmin').innerHTML=ic(open?'chev-d':'chev-u','sm');
+}
+function tpush(h){tout.insertAdjacentHTML('beforeend',h);tout.scrollTop=tout.scrollHeight;$('#tdot').hidden=false}
+$('#th').onclick=e=>{if(!e.target.closest('#tclr,#tcopy,#tmin,#tgrip'))setTermOpen($('#term').classList.contains('min'))};
+$('#bterm').onclick=()=>setTermOpen($('#term').classList.contains('min'));
+$('#tmin').onclick=e=>{e.stopPropagation();setTermOpen($('#term').classList.contains('min'))};
+$('#tclr').onclick=e=>{e.stopPropagation();tout.innerHTML='';$('#tdot').hidden=true};
+$('#tcopy').onclick=e=>{e.stopPropagation();copyText(tout.textContent||'');flash(e.currentTarget)};
+setTermOpen(false);
+let termDrag=null;
+$('#tgrip').addEventListener('pointerdown',e=>{if($('#term').classList.contains('min'))return;termDrag={y:e.clientY,h:$('#term').getBoundingClientRect().height};e.currentTarget.setPointerCapture(e.pointerId)});
+$('#tgrip').addEventListener('pointermove',e=>{if(!termDrag)return;const h=Math.max(80,Math.min(window.innerHeight*.75,termDrag.h-(e.clientY-termDrag.y)));$('#term').style.flexBasis=h+'px'});
+$('#tgrip').addEventListener('pointerup',()=>{termDrag=null});
+$('#tgrip').addEventListener('dblclick',()=>{$('#term').style.flexBasis='200px'});
 
 const ICON={project_tree:'tree',read_file:'file',search_files:'search',write_file:'pencil',replace_in_file:'pencil',run_command:'terminal'};
 const LBL={project_tree:'Proje ağacı',read_file:'Dosya oku',search_files:'Ara',write_file:'Dosya yaz',replace_in_file:'Düzenle',run_command:'Komut'};
