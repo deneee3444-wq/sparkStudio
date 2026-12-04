@@ -9,7 +9,7 @@
 <meta name='apple-mobile-web-app-capable' content='yes'>
 <meta name='apple-mobile-web-app-title' content='Spark Studio'>
 <meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'>
-<link id='favicon' rel='icon' type='image/svg+xml' href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb347'/%3E%3Cstop offset='1' stop-color='%23ff5f6d'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.34'/%3E%3Cstop offset='.55' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='10' fill='url(%23g)'/%3E%3Crect width='32' height='32' rx='10' fill='url(%23h)'/%3E%3Cg fill='%231f0f06' stroke='%231f0f06' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M15 7C15.9 13 19 16.1 25 17 19 17.9 15.9 21 15 27 14.1 21 11 17.9 5 17 11 16.1 14.1 13 15 7z'/%3E%3Cpath d='M24.5 4C24.8 6.4 26.1 7.7 28.5 8 26.1 8.3 24.8 9.6 24.5 12 24.2 9.6 22.9 8.3 20.5 8 22.9 7.7 24.2 6.4 24.5 4z'/%3E%3C/g%3E%3C/svg%3E">
+<link id='favicon' rel='icon' type='image/svg+xml' href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffb347%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff5f6d%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2232%22 height=%2232%22 rx=%229%22 fill=%22url(%23g)%22/%3E%3Cpath d=%22M21.5 11C20.4 9 18.4 8 16 8c-3.2 0-5.2 1.6-5.2 4 0 2.4 2 3.3 5.2 4s5.2 1.6 5.2 4c0 2.4-2 4-5.2 4-2.6 0-4.7-1.1-5.8-3.2%22 fill=%22none%22 stroke=%22%231f0f06%22 stroke-width=%223%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2224.6%22 cy=%227.6%22 r=%222.1%22 fill=%22%231f0f06%22/%3E%3C/svg%3E'>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 /* Spark Studio - tasarim sistemi v2 */
@@ -143,7 +143,7 @@ input:focus-visible,textarea:focus-visible{outline:0}
 .dirty{width:8px;height:8px;border-radius:50%;background:var(--ac2)}
 .cact{display:flex;align-items:center;gap:2px;padding:0 8px;border-left:1px solid var(--b)}
 #view{flex:1;min-height:0;position:relative}
-.welcome{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;overflow:auto;background:radial-gradient(circle at 50% 28%,var(--ac-bg),transparent 62%)}
+.welcome{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-start;padding:clamp(24px,13vh,110px) 24px 24px;text-align:center;overflow-x:hidden;overflow-y:auto;background:radial-gradient(circle at 50% 28%,var(--ac-bg),transparent 62%)}
 .wbox{max-width:420px}
 .welcome .mark{display:inline-grid;place-items:center;width:60px;height:60px;border-radius:18px;color:#fff;background:var(--grad);box-shadow:0 10px 30px rgba(110,100,240,.35)}
 .welcome .mark .ic{width:26px;height:26px}
@@ -175,8 +175,8 @@ input:focus-visible,textarea:focus-visible{outline:0}
 .webbar input{flex:1;min-width:0;height:32px;border-radius:10px;border:1px solid var(--b2);background:var(--p2);padding:0 12px;outline:0;font-size:12.5px}
 .webbar input:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac-bg)}
 #webframe{flex:1;width:100%;border:0;background:#fff}
-#term{border-top:1px solid var(--b);background:var(--p);display:flex;flex-direction:column;flex:0 1 200px;min-height:40px;max-height:45%}
-#term.min{flex-basis:40px}
+#term{border-top:1px solid var(--b);background:var(--p);display:flex;flex-direction:column;flex:0 1 220px;min-height:96px;max-height:60%;overflow:hidden}
+#term.min{flex:0 0 auto!important;min-height:0;max-height:none}
 #term.min #tout{display:none}
 #th{cursor:pointer}
 #tout{flex:1;margin:0;padding:4px 14px 12px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-word}
@@ -350,7 +350,7 @@ input:focus-visible,textarea:focus-visible{outline:0}
 .hist-d{font-size:11px;color:var(--m2)}
 .hist-item .ib{opacity:0;width:26px;height:26px;transition:opacity .12s}
 .hist-item:hover .ib,.hist-item.on .ib{opacity:1}
-.hist-item .ib:hover{background:var(--r-bg);color:var(--r)}
+.hist-item .ib:hover:not(:disabled){background:var(--r-bg);color:var(--r)}
 .ctx-menu{position:fixed;z-index:150;background:var(--p2);border:1px solid var(--b2);border-radius:12px;box-shadow:var(--shadow);padding:4px;min-width:170px;display:grid;gap:2px;animation:pop .12s ease-out}
 .ctx-menu button{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:12.5px;text-align:left;width:100%}
 .ctx-menu button:hover{background:var(--p3)}
@@ -597,6 +597,19 @@ body{padding:0;gap:0}
   #newrow{margin-left:6px;margin-right:6px}
   #newrow .ib{width:36px;height:36px}
 }
+/* --- CSS duzeltmeleri (cascade / ust uste binen kurallar) --- */
+/* Terminal basligindaki yeni cikti gostergesi icin tanim eksikti */
+.tdot{display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--ac);flex:none;vertical-align:middle}
+/* Ember temasindaki .md code kodu kod bloklarinin icini boyuyordu */
+.md .cb code,.cb pre code{background:none;border:0;padding:0;color:inherit;font:inherit}
+/* Tablet cekmecesinin golgesi Ember'daki #left kurali tarafindan eziliyordu */
+@media (min-width:721px) and (max-width:1100px){
+  #left{box-shadow:var(--shadow)}
+}
+/* Telefon: backdrop-filter fixed alt sayfayi header'a hapsediyordu */
+@media (max-width:720px){
+  .hdr{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--p);min-height:calc(56px + var(--sat))}
+}
 </style>
 </head>
 <body>
@@ -639,7 +652,7 @@ body{padding:0;gap:0}
 <symbol id='i-list' viewBox='0 0 24 24'><path d='M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'/></symbol>
 <symbol id='i-panel-left' viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='16' rx='3'/><path d='M9.5 4v16'/><path d='M6 4H9.5V20H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z' style='fill:currentColor;fill-opacity:var(--pf,0);stroke:none'/></symbol>
 <symbol id='i-panel-right' viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='16' rx='3'/><path d='M14.5 4v16'/><path d='M18 4H14.5V20H18a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3z' style='fill:currentColor;fill-opacity:var(--pf,0);stroke:none'/></symbol>
-<symbol id='i-logo' viewBox='0 0 32 32'><path d='M15 7C15.9 13 19 16.1 25 17 19 17.9 15.9 21 15 27 14.1 21 11 17.9 5 17 11 16.1 14.1 13 15 7z'/><path d='M24.5 4C24.8 6.4 26.1 7.7 28.5 8 26.1 8.3 24.8 9.6 24.5 12 24.2 9.6 22.9 8.3 20.5 8 22.9 7.7 24.2 6.4 24.5 4z'/></symbol>
+<symbol id='i-logo' viewBox='0 0 32 32'><path d='M21.5 11C20.4 9 18.4 8 16 8c-3.2 0-5.2 1.6-5.2 4 0 2.4 2 3.3 5.2 4s5.2 1.6 5.2 4c0 2.4-2 4-5.2 4-2.6 0-4.7-1.1-5.8-3.2' style='fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round'/><circle cx='24.6' cy='7.6' r='2.1' style='fill:currentColor;stroke:none'/></symbol>
 <symbol id='i-history' viewBox='0 0 24 24'><path d='M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5'/><path d='M3.5 3.5v5h5'/><path d='M12 7.5V12l3 2'/></symbol>
 <symbol id='i-arrow-down' viewBox='0 0 24 24'><path d='M12 5v14M19 12l-7 7-7-7'/></symbol>
 <symbol id='i-zap' viewBox='0 0 24 24'><path d='M13 2L4 14h7l-1 8 9-12h-7z'/></symbol>
@@ -651,6 +664,11 @@ body{padding:0;gap:0}
 <symbol id='i-f-img' viewBox='0 0 24 24'><path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z' style='fill:currentColor;fill-opacity:var(--df,.14)'/><path d='M14 3v4a1 1 0 0 0 1 1h4'/><circle cx='10' cy='13' r='1.2'/><path d='M7 19l3.5-3.5 2.5 2.5 2-2 2 2'/></symbol>
 <symbol id='i-n-editor' viewBox='0 0 24 24'><rect x='3' y='4' width='18' height='16' rx='3.5' style='fill:currentColor;fill-opacity:var(--df,.16)'/><path d='M3 9h18'/><path d='M10 13.5l-2 1.8 2 1.8M14 13.5l2 1.8-2 1.8'/></symbol>
 <symbol id='i-n-agent' viewBox='0 0 24 24'><path d='M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.2L8 20.8V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' style='fill:currentColor;fill-opacity:var(--df,.16)'/><path d='M12 7l.95 2.3 2.3.95-2.3.95L12 13.5l-.95-2.3-2.3-.95 2.3-.95z' style='fill:currentColor'/></symbol>
+<symbol id='i-nav-files' viewBox='0 0 24 24'><path d='M3.5 8A2.5 2.5 0 0 1 6 5.5h3.2a2 2 0 0 1 1.5.7l1 1.1a2 2 0 0 0 1.5.7H18A2.5 2.5 0 0 1 20.5 10v7A2.5 2.5 0 0 1 18 19.5H6A2.5 2.5 0 0 1 3.5 17z' style='fill:currentColor;fill-opacity:var(--df,.16)'/></symbol>
+<symbol id='i-nav-agent' viewBox='0 0 24 24'><rect x='4' y='8' width='16' height='12' rx='4.5' style='fill:currentColor;fill-opacity:var(--df,.16)'/><path d='M12 8V5.4'/><circle cx='12' cy='4.2' r='1.2'/><path d='M2.5 13.5v2.2M21.5 13.5v2.2'/><circle cx='9' cy='14' r='1.15' style='fill:currentColor;stroke:none'/><circle cx='15' cy='14' r='1.15' style='fill:currentColor;stroke:none'/></symbol>
+<symbol id='i-new-file' viewBox='0 0 24 24'><path d='M13 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9z'/><path d='M13 3.5V8a1 1 0 0 0 1 1h4.5'/><path d='M12 12.5v5M9.5 15h5'/></symbol>
+<symbol id='i-new-folder' viewBox='0 0 24 24'><path d='M12 17.5H6A2.5 2.5 0 0 1 3.5 15V8A2.5 2.5 0 0 1 6 5.5h3.2a2 2 0 0 1 1.5.7l1 1.1a2 2 0 0 0 1.5.7H18A2.5 2.5 0 0 1 20.5 10v1.5'/><path d='M18 14.5v6M15 17.5h6'/></symbol>
+<symbol id='i-sync' viewBox='0 0 24 24'><path d='M20 11a8 8 0 0 0-14.3-4.5L4 8.5'/><path d='M4 4v4.5h4.5'/><path d='M4 13a8 8 0 0 0 14.3 4.5l1.7-2'/><path d='M20 20v-4.5h-4.5'/></symbol>
 </defs></svg>
 
 <header class='hdr'>
@@ -684,9 +702,9 @@ body{padding:0;gap:0}
 <main id='ws-grid' data-panel='right' data-explorer='closed'>
   <aside class='col' id='left' aria-label='Dosya gezgini'>
     <div class='ph'><span class='pt'>Gezgin</span><span class='sp'></span>
-      <button type='button' class='ib' id='bnewfile' title='Yeni dosya' aria-label='Yeni dosya'><svg class='ic sm'><use href='#i-file-plus'/></svg></button>
-      <button type='button' class='ib' id='bnewdir' title='Yeni klasör' aria-label='Yeni klasör'><svg class='ic sm'><use href='#i-folder-plus'/></svg></button>
-      <button type='button' class='ib' id='brf' title='Yenile' aria-label='Yenile'><svg class='ic sm'><use href='#i-refresh'/></svg></button>
+      <button type='button' class='ib' id='bnewfile' title='Yeni dosya' aria-label='Yeni dosya'><svg class='ic sm'><use href='#i-new-file'/></svg></button>
+      <button type='button' class='ib' id='bnewdir' title='Yeni klasör' aria-label='Yeni klasör'><svg class='ic sm'><use href='#i-new-folder'/></svg></button>
+      <button type='button' class='ib' id='brf' title='Yenile' aria-label='Yenile'><svg class='ic sm'><use href='#i-sync'/></svg></button>
     </div>
     <div id='newrow' hidden><svg class='ic sm' id='newicon'><use href='#i-file'/></svg><input id='newinp' spellcheck='false' autocomplete='off' enterkeyhint='done' aria-label='Yeni öğe adı'><button type='button' class='ib' id='newok' title='Oluştur' aria-label='Oluştur'><svg class='ic sm'><use href='#i-check'/></svg></button><button type='button' class='ib' id='newno' title='Vazgeç' aria-label='Vazgeç'><svg class='ic sm'><use href='#i-x'/></svg></button></div>
     <div id='tree' role='tree'></div>
