@@ -610,6 +610,39 @@ body{padding:0;gap:0}
 @media (max-width:720px){
   .hdr{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--p);min-height:calc(56px + var(--sat))}
 }
+/* --- Duzeltmeler v3 --- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.col,#left,#center,#right{overflow:hidden;overflow:clip}
+#tree,#tout,#chlist,.pls,.sb,#mlist,.pop,#tabs{overscroll-behavior:contain}
+/* terminal: serbest boyutlandirma */
+#term{max-height:calc(100% - 140px);min-height:96px}
+#term.min{min-height:0;max-height:none}
+#tgrip{height:16px;touch-action:none}
+#tgrip::after{top:6px;width:44px;height:4px;border-radius:4px}
+#term.min #tgrip{cursor:n-resize}
+#th{touch-action:none;user-select:none;-webkit-user-select:none}
+body.resizing{cursor:ns-resize;user-select:none;-webkit-user-select:none}
+@media (pointer:coarse){#tgrip{height:26px}#tgrip::after{top:11px;width:56px}}
+/* alt sayfalar: gercek tutamac */
+.sgrip{display:none}
+@media (max-width:720px){
+.pop::before{display:none}
+.sgrip{display:block;position:sticky;top:0;z-index:3;flex:none;height:30px;margin:0;cursor:grab;touch-action:none;background:var(--p2);border-radius:22px 22px 0 0}
+.sgrip::after{content:'';position:absolute;left:50%;top:12px;width:44px;height:5px;border-radius:5px;background:var(--b2);transform:translateX(-50%)}
+.sgrip:active::after{background:var(--ac)}
+#mlist{flex:1;min-height:0}
+#mnav .ic{width:21px;height:21px}
+}
+/* gorev listesi: ajan alanini itmesin */
+#plan{display:flex;flex-direction:column;max-height:45%}
+#plan>.plh,#plan>.pb{flex:none}
+.pls{flex:1 1 auto;min-height:0;max-height:min(190px,28vh)}
+#chatwrap{min-height:90px}
+/* katmanlar ve kucuk duzeltmeler */
+#modal{z-index:400}
+#toasts{z-index:500}
+.mbox{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto}
+#gut{padding-bottom:30px}
 </style>
 </head>
 <body>
@@ -669,11 +702,13 @@ body{padding:0;gap:0}
 <symbol id='i-new-file' viewBox='0 0 24 24'><path d='M13 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9z'/><path d='M13 3.5V8a1 1 0 0 0 1 1h4.5'/><path d='M12 12.5v5M9.5 15h5'/></symbol>
 <symbol id='i-new-folder' viewBox='0 0 24 24'><path d='M12 17.5H6A2.5 2.5 0 0 1 3.5 15V8A2.5 2.5 0 0 1 6 5.5h3.2a2 2 0 0 1 1.5.7l1 1.1a2 2 0 0 0 1.5.7H18A2.5 2.5 0 0 1 20.5 10v1.5'/><path d='M18 14.5v6M15 17.5h6'/></symbol>
 <symbol id='i-sync' viewBox='0 0 24 24'><path d='M20 11a8 8 0 0 0-14.3-4.5L4 8.5'/><path d='M4 4v4.5h4.5'/><path d='M4 13a8 8 0 0 0 14.3 4.5l1.7-2'/><path d='M20 20v-4.5h-4.5'/></symbol>
+<symbol id='i-m-files' viewBox='0 0 24 24'><path d='M3.5 7.5A2 2 0 0 1 5.5 5.5h3.4a2 2 0 0 1 1.5.7l1 1.1a2 2 0 0 0 1.5.7h5.6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/></symbol>
+<symbol id='i-m-agent' viewBox='0 0 24 24'><path d='M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6.2L8 20.8V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/><path d='M12 7.2l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z'/></symbol>
 </defs></svg>
 
 <header class='hdr'>
   <button type='button' class='ib' id='bleft-toggle' title='Dosya gezgini (Ctrl+B)' aria-label='Dosya gezginini aç/kapat' aria-expanded='true'><svg class='ic'><use href='#i-panel-left'/></svg></button>
-  <button type='button' class='ib only-tab' id='bexp' title='Dosyalar' aria-label='Dosyalar' aria-expanded='false'><svg class='ic'><use href='#i-folder'/></svg></button>
+  <button type='button' class='ib only-tab' id='bexp' title='Dosyalar' aria-label='Dosyalar' aria-expanded='false'><svg class='ic'><use href='#i-m-files'/></svg></button>
   <div class='brand'><span class='logo'><svg class='ic fill'><use href='#i-logo'/></svg></span><span class='bn'>Spark Studio</span></div>
   <span class='chip-ws' id='ws' title=''><svg class='ic sm'><use href='#i-folder'/></svg><span id='wsn'></span></span>
   <span class='sp'></span>
@@ -682,7 +717,7 @@ body{padding:0;gap:0}
   <button type='button' class='ib' id='btheme' title='Tema' aria-label='Tema değiştir'></button>
   <div class='rel'>
     <button type='button' class='ib' id='bset' title='Ayarlar' aria-label='Ayarlar' aria-haspopup='true'><svg class='ic'><use href='#i-sliders'/></svg></button>
-    <div class='pop' id='setpop' hidden>
+    <div class='pop' id='setpop' hidden><div class='sgrip'></div>
       <div class='acc'><span class='avatar'><svg class='ic sm'><use href='#i-user'/></svg></span><span class='acc-t'><span id='mail'>—</span><small><b id='bal'>—</b> kredi</small></span></div>
       <button type='button' class='menu-row' id='autorow'><svg class='ic sm'><use href='#i-zap'/></svg><span class='sp mr-t'><span>Komutları otomatik onayla</span><small>Onay sormadan çalıştırır</small></span><span class='switch' id='auto' role='switch' aria-checked='false'></span></button>
       <div class='pop-sep'></div>
@@ -802,7 +837,7 @@ body{padding:0;gap:0}
           <button type='button' class='pillbtn' id='bws' aria-pressed='true' title='Web aramasını aç/kapat'><svg class='ic sm'><use href='#i-globe'/></svg><span>Web</span></button>
           <div class='rel'>
             <button type='button' class='pillbtn' id='bmodel' title='Model seç' aria-haspopup='true'><span id='mname'>Model</span><svg class='ic sm'><use href='#i-chev-d'/></svg></button>
-            <div class='pop' id='mpop' hidden><input id='msearch' placeholder='Model ara…' autocomplete='off' spellcheck='false' aria-label='Model ara'><div id='mlist'></div></div>
+            <div class='pop' id='mpop' hidden><div class='sgrip'></div><input id='msearch' placeholder='Model ara…' autocomplete='off' spellcheck='false' aria-label='Model ara'><div id='mlist'></div></div>
           </div>
           <span class='sp'></span>
           <button type='button' class='sendbtn' id='bsend' title='Gönder (Enter)' aria-label='Gönder' disabled><svg class='ic'><use href='#i-arrow-up'/></svg></button>
@@ -815,9 +850,9 @@ body{padding:0;gap:0}
 </main>
 
 <nav id='mnav' aria-label='Çalışma alanı'>
-  <button type='button' data-panel='left' aria-pressed='false'><span class='ni'><svg class='ic'><use href='#i-folder'/></svg></span>Dosyalar</button>
+  <button type='button' data-panel='left' aria-pressed='false'><span class='ni'><svg class='ic'><use href='#i-m-files'/></svg></span>Dosyalar</button>
   <button type='button' data-panel='center' aria-pressed='false'><span class='ni'><svg class='ic'><use href='#i-code'/></svg><b class='nb' id='nbchg' hidden></b></span>Editör</button>
-  <button type='button' data-panel='right' aria-pressed='true'><span class='ni'><svg class='ic'><use href='#i-sparkles'/></svg><i class='nd' id='nbrun' hidden></i></span>Ajan</button>
+  <button type='button' data-panel='right' aria-pressed='true'><span class='ni'><svg class='ic'><use href='#i-m-agent'/></svg><i class='nd' id='nbrun' hidden></i></span>Ajan</button>
 </nav>
 <div id='scrim' aria-hidden='true'></div>
 <div id='modal' hidden></div>
@@ -902,12 +937,13 @@ $('#mnav').onclick=e=>{const b=e.target.closest('button[data-panel]');if(b)windo
 $('#bexp').onclick=e=>{e.stopPropagation();grid.dataset.explorer=grid.dataset.explorer==='open'?'closed':'open'};
 $('#bset').onclick=e=>{e.stopPropagation();$('#setpop').hidden=!$('#setpop').hidden};
 $('#bmodel').onclick=e=>{e.stopPropagation();const p=$('#mpop');p.hidden=!p.hidden;if(!p.hidden){$('#msearch').value='';renderModels();if(!phone.matches)$('#msearch').focus()}};
+const inside=(e,s)=>e.composedPath().some(n=>n.matches&&n.matches(s));
 document.addEventListener('click',e=>{
-  if(!e.target.closest('#setpop,#bset'))$('#setpop').hidden=true;
-  if(!e.target.closest('#mpop,#bmodel'))$('#mpop').hidden=true;
-  if(!e.target.closest('#histpop,#bhist'))$('#histpop').hidden=true;
-  if(!e.target.closest('.ctx-menu')){const cm=document.querySelector('.ctx-menu');if(cm)cm.remove()}
-  if(grid.dataset.explorer==='open'&&!e.target.closest('#left,#bexp,#bleft-toggle'))grid.dataset.explorer='closed';
+  if(!inside(e,'#setpop,#bset'))$('#setpop').hidden=true;
+  if(!inside(e,'#mpop,#bmodel'))$('#mpop').hidden=true;
+  if(!inside(e,'#histpop,#bhist'))$('#histpop').hidden=true;
+  if(!inside(e,'.ctx-menu')){const cm=document.querySelector('.ctx-menu');if(cm)cm.remove()}
+  if(grid.dataset.explorer==='open'&&!inside(e,'#left,#bexp,#bleft-toggle,#modal'))grid.dataset.explorer='closed';
 });
 function togglePanel(side,force){
   if(phone.matches){
@@ -1298,11 +1334,11 @@ function recordMsg(role,text){
 }
 function renderHist(){
   const p=$('#histpop');
-  if(!sessions.length){p.innerHTML=`<div class='empty' style='padding:12px'>Kayıtlı sohbet yok</div>`;return}
-  p.innerHTML="<div class='hist-hd'>Geçmiş sohbetler</div>"+sessions.map(s=>`<div class='hist-item ${s.id===curSid?'on':''}' data-id='${esc(s.id)}'><span class='hist-b'><span class='hist-t' title='${esc(s.title)}'>${esc(s.title)}</span><span class='hist-d'>${s.at?esc(new Date(s.at).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''} · ${(s.msgs||[]).length} mesaj</span></span><button type='button' class='ib' data-del='${esc(s.id)}' title='Sil'>${ic('x','sm')}</button></div>`).join('');
+  if(!sessions.length){p.innerHTML=`<div class='sgrip'></div><div class='empty' style='padding:12px'>Kayıtlı sohbet yok</div>`;return}
+  p.innerHTML="<div class='sgrip'></div><div class='hist-hd'>Geçmiş sohbetler</div>"+sessions.map(s=>`<div class='hist-item ${s.id===curSid?'on':''}' data-id='${esc(s.id)}'><span class='hist-b'><span class='hist-t' title='${esc(s.title)}'>${esc(s.title)}</span><span class='hist-d'>${s.at?esc(new Date(s.at).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''} · ${(s.msgs||[]).length} mesaj</span></span><button type='button' class='ib' data-del='${esc(s.id)}' title='Sil'>${ic('x','sm')}</button></div>`).join('');
   p.querySelectorAll('.hist-item').forEach(el=>{
     el.onclick=e=>{
-      if(e.target.closest('[data-del]')){sessions=sessions.filter(x=>x.id!==el.dataset.id);if(curSid===el.dataset.id)curSid=null;saveState();renderHist();return}
+      if(e.target.closest('[data-del]')){e.stopPropagation();sessions=sessions.filter(x=>x.id!==el.dataset.id);if(curSid===el.dataset.id)curSid=null;saveState();renderHist();return}
       const s=sessions.find(x=>x.id===el.dataset.id);if(!s)return;
       curSid=s.id;saveState();p.hidden=true;
       $('#feed').innerHTML='';$('#empty').hidden=!!s.msgs.length;
