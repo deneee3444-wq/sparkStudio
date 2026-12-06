@@ -3,9 +3,9 @@
 <head>
 <meta charset='utf-8'>
 <title>Spark Studio</title>
-<link rel='icon' type='image/svg+xml' href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236f8fff'/%3E%3Cstop offset='1' stop-color='%234a5fe0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath fill='white' d='M14 4c.8 6.2 3.8 9.2 10 10-6.2.8-9.2 3.8-10 10-.8-6.2-3.8-9.2-10-10 6.2-.8 9.2-3.8 10-10z'/%3E%3Cpath fill='white' d='M24.5 20.5c.4 2.7 1.3 3.6 4 4-2.7.4-3.6 1.3-4 4-.4-2.7-1.3-3.6-4-4 2.7-.4 3.6-1.3 4-4z'/%3E%3C/svg%3E">
+<link rel='icon' type='image/svg+xml' href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2346e6c3'/%3E%3Cstop offset='1' stop-color='%2322a58c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cg fill='%2304231c' transform='translate(4 4) scale(.75)'%3E%3Cpath d='M14 4c.8 6.2 3.8 9.2 10 10-6.2.8-9.2 3.8-10 10-.8-6.2-3.8-9.2-10-10 6.2-.8 9.2-3.8 10-10z'/%3E%3Cpath d='M24.5 20.5c.4 2.7 1.3 3.6 4 4-2.7.4-3.6 1.3-4 4-.4-2.7-1.3-3.6-4-4 2.7-.4 3.6-1.3 4-4z'/%3E%3C/g%3E%3C/svg%3E">
 <meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
-<meta name='theme-color' content='#0b0b0e'>
+<meta name='theme-color' content='#0b0e13'>
 <link rel='preconnect' href='https://fonts.googleapis.com'><link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap'>
 <style>
 :root{color-scheme:dark;--bg:#0b0b0e;--p:#111115;--p2:#17171c;--p3:#202028;--b:#25252d;--b2:#363641;--t:#ececf1;--m:#8e8e9c;--m2:#5f5f6c;--ac:#7c9cff;--ac2:#a9baff;--ac-bg:rgba(124,156,255,.14);--g:#4ade80;--g-bg:rgba(74,222,128,.12);--r:#f87171;--r-bg:rgba(248,113,113,.12);--y:#fbbf24;--y-bg:rgba(251,191,36,.12);--shadow:0 18px 44px rgba(0,0,0,.55);--font:'Inter','Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;--mono:'Cascadia Code','JetBrains Mono',Consolas,Menlo,monospace}
@@ -523,6 +523,63 @@ html[data-theme=light] .cb{background:#fbfcfd}
 #toasts{left:12px;right:12px;bottom:84px}.toast{max-width:none}
 }
 
+
+/* ===== v3: taşma düzeltmeleri + cila ===== */
+html,body{overflow:hidden;max-width:100vw;overscroll-behavior:none}
+#ws-grid{overflow:hidden}
+#composer{position:relative}
+#composer .rel{position:static}
+#mpop{left:0;right:0;width:auto;bottom:calc(100% + 10px);max-height:min(420px,55dvh);border-radius:18px;box-shadow:var(--shadow)}
+#msearch{height:36px;border-radius:12px;margin:10px;width:calc(100% - 20px);padding:0 12px;font-size:13.5px}
+#mlist{padding:0 8px 8px}
+.mg{padding:10px 10px 4px;font-size:11.5px;text-transform:none;letter-spacing:0;font-weight:600;color:var(--m)}
+.mi{padding:9px 10px;border-radius:10px;min-height:40px;font-size:13.5px}
+.mi.sel{background:var(--ac-bg);color:var(--ac2)}
+.mx{border-radius:8px;padding:1px 7px}
+#setpop,#histpop{max-width:calc(100vw - 20px)}
+#setpop{width:300px}
+
+.hdr{backdrop-filter:blur(14px);background:color-mix(in srgb,var(--p) 88%,transparent);border-bottom-color:var(--b)}
+.status{font-weight:500}
+.dot{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 0%,transparent),0 0 10px var(--g)}
+.dot.thinking,.dot.connecting,.dot.switching{box-shadow:0 0 10px var(--ac)}
+.dot.tool,.dot.waiting{box-shadow:0 0 10px var(--y)}
+button:active:not(:disabled){transform:scale(.96)}
+.ib,.btn,.pillbtn,.sendbtn,.mi,.menu-row{transition:background .15s,color .15s,transform .1s,border-color .15s}
+
+/* sohbet */
+.ucard{background:var(--ac-bg);border:1px solid color-mix(in srgb,var(--ac) 28%,transparent);color:var(--t)}
+.turn.a .an{font-size:12px;color:var(--t);font-weight:600}
+.step{transition:border-color .15s}.step:hover{border-color:var(--b2)}
+.step.ok .sst,.step.err .sst{filter:drop-shadow(0 0 4px currentColor)}
+#composer:focus-within{box-shadow:0 0 0 3px var(--ac-bg),0 10px 30px rgba(0,0,0,.25)}
+#empty{padding:56px 20px 24px}
+#empty .mark{width:56px;height:56px;border-radius:18px}
+#empty h2{font-size:21px;margin-bottom:8px}
+.chips{display:grid;gap:8px;margin-top:22px;width:100%;max-width:340px}
+.chip{display:flex;align-items:center;gap:10px;text-align:left;padding:11px 14px;border:1px solid var(--b);border-radius:14px;background:var(--p);color:var(--t);font-size:13px;transition:border-color .15s,background .15s,transform .1s}
+.chip:hover{border-color:var(--ac);background:var(--ac-bg)}
+.chip .ic{color:var(--ac2)}
+
+/* karşılama ekranı */
+.welcome{background:radial-gradient(60% 50% at 50% 30%,var(--ac-bg),transparent 70%)}
+.welcome h1{font-size:24px}
+.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:18px;font-size:12px;color:var(--m)}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.kbd{border-radius:6px;background:var(--p2)}
+
+/* sekmeler ve gezgin */
+.tab.on{background:var(--bg);box-shadow:inset 0 2px var(--ac),0 -6px 18px -10px var(--ac)}
+.tab:not(.on):hover{background:var(--p2)}
+.trow.sel{box-shadow:inset 2px 0 var(--ac)}
+.toast{border-left:3px solid var(--ac);border-radius:12px}
+#mnav button[aria-pressed=true]{box-shadow:inset 0 2px var(--ac)}
+
+@media (max-width:720px){
+#mpop{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto;max-height:68dvh;border-radius:20px;z-index:90}
+#setpop{position:fixed;top:56px;right:8px;left:8px;width:auto}
+#histpop{position:fixed;top:56px;right:8px;left:8px;width:auto}
+}
 </style>
 </head>
 <body>
@@ -620,7 +677,7 @@ html[data-theme=light] .cb{background:#fbfcfd}
         <span class='mark'><svg class='ic'><use href='#i-code'/></svg></span>
         <h1>Çalışma alanın hazır</h1>
         <p>Soldan bir dosya aç ya da sağdaki ajana görev ver. Kaydetmek için <span class='kbd'>Ctrl</span> + <span class='kbd'>S</span></p>
-        <div id='wsfull' class='mono'></div>
+        <div id='wsfull' class='mono'></div><div class='keys'><span><span class='kbd'>Ctrl</span><span class='kbd'>S</span>Kaydet</span><span><span class='kbd'>Ctrl</span><span class='kbd'>B</span>Gezgin</span><span><span class='kbd'>Ctrl</span><span class='kbd'>L</span>Ajan</span></div>
       </div></div>
       <div id='code' hidden>
         <div class='edrow'><div id='gut'></div><div class='edwrap'><pre id='hl' aria-hidden='true'></pre><textarea id='ed' aria-label='Dosya içeriği' spellcheck='false' autocapitalize='off' autocorrect='off' wrap='off'></textarea></div></div>
@@ -658,7 +715,7 @@ html[data-theme=light] .cb{background:#fbfcfd}
     <div id='plan' hidden></div>
     <div id='wait' hidden></div>
     <div id='chat'>
-      <div id='empty'><span class='mark'><svg class='ic fill'><use href='#i-logo'/></svg></span><h2>Ne inşa edelim?</h2><p>Görevini yaz, ekran görüntüsü yapıştır ya da bir resim sürükle.</p></div>
+      <div id='empty'><span class='mark'><svg class='ic fill'><use href='#i-logo'/></svg></span><h2>Ne inşa edelim?</h2><p>Görevini yaz, ekran görüntüsü yapıştır ya da bir resim sürükle.</p><div class='chips'><button type='button' class='chip' data-q='Projeyi incele ve kısaca özetle'><svg class='ic'><use href='#i-search'/></svg>Projeyi incele ve kısaca özetle</button><button type='button' class='chip' data-q='Hataları bul ve düzelt'><svg class='ic'><use href='#i-alert'/></svg>Hataları bul ve düzelt</button><button type='button' class='chip' data-q='Bu kod için test yaz'><svg class='ic'><use href='#i-play'/></svg>Bu kod için test yaz</button><button type='button' class='chip' data-q='Kodu sadeleştir ve temizle'><svg class='ic'><use href='#i-sparkles'/></svg>Kodu sadeleştir ve temizle</button></div></div>
       <div id='feed'></div>
     </div>
     <div id='inw'>
@@ -1255,6 +1312,10 @@ updSend();
   tb.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){tb.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
   tb.addEventListener('auxclick',e=>{if(e.button===1){const x=e.target.closest('.tab');if(x){e.preventDefault();x.querySelector('.x').click()}}});
 })();
+
+document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{const i=$('#inp');i.value=b.dataset.q;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}));
+/* sayfa yatay kaymasını engelle */
+addEventListener('scroll',()=>{if(scrollX||document.documentElement.scrollLeft){scrollTo(0,0)}},{passive:true});
 </script>
 </body>
 </html>
